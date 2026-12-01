@@ -55,7 +55,7 @@ func newSearchFixture(t *testing.T) searchFixture {
 	}
 	makeModel := func(b chassis.Brand, name string) chassis.Model {
 		t.Helper()
-		m, err := f.catalog.CreateModel(ctx, b.ID, name, nil)
+		m, err := f.catalog.CreateModel(ctx, b.ID, name, nil, chassis.Transmission{})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -144,3 +144,27 @@ chat/notifications/teams, setup history, arbitrary attachments, user-created cha
 catalog entries, normalized electronics/shock catalogs, offline synchronization or
 native-mobile-specific backend behavior. New scope needs explicit requirements and
 any changed [accepted decision](decisions.md), not an old roadmap phase.
+
+## Gearing
+
+A setup can record pinion and spur teeth and its transmission reduction. Stock
+takes an admin-maintained chassis ratio at configuration time. Custom accepts a
+driver-entered ratio. Advanced uses the explicit catalog layout and stores the
+actual gear pairs. The effective ratio lives on the setup, follows its access
+rules, and survives ordinary edits and cloning. Changing the chassis or
+explicitly refreshing Stock resolves the current defaults. Final Drive Ratio
+is derived from saved values and is unavailable if an input is unknown.
+
+The supported MST three-stage layout uses Gear A / Gear B, Tail Gear A / Tail
+Gear B, and Big Bevel / Small Bevel, with no additional fixed reduction.
+See the [FRX RS assembly instructions and chart (pp. 9–12)](https://www.rc-mst.com/_upload/down_item_img/202410210442332a.pdf#page=12),
+[FRX S PRO assembly instructions and chart (pp. 9–11)](https://www.rc-mst.com/_upload/down_item_img/202506260405262a.pdf#page=11)
+and [MRX GT V1.5 manual and chart (p. 27)](https://www.rc-mst.com/_upload/down_item_img/202311070842072a.pdf#page=9).
+With 48T spur, 22T pinion, 30/28 gearbox and 38/19 tail, the 40/13 bevel pair
+gives 6.5934065934 internally and 14.3856143856 overall. The 42/11 pair gives
+8.1818181818 internally and 17.8512396694 overall. MST's chart lists 14.38 and
+17.84 respectively. The [FRX RS setup sheet (p. 30)](https://www.rc-mst.com/_upload/down_item_img/202410210443062a.pdf#page=12)
+prints 14.38 beside the 42/11 configuration, inconsistent with the assembly
+and chart. Use the actual tooth counts and full precision for calculations.
+Catalog data is entered explicitly. Other variants require verification before
+assigning a layout or factory values.

@@ -18,6 +18,7 @@
     <option value="front" {{if eq .InputMotorPosition "front"}}selected{{end}}>Front motor</option>
     <option value="rear" {{if eq .InputMotorPosition "rear"}}selected{{end}}>Rear motor</option>
   </select></label>
+  {{template "transmission" .InputTransmission}}
   <button type="submit">Create model</button>
 </form>
 <p>A model's brand is fixed after creation. Models under inactive brands are hidden from client selection.</p>
@@ -33,7 +34,9 @@
       <option value="" {{if not .MotorPosition}}selected{{end}}>Not specified</option>
       <option value="front" {{if eq .MotorPositionValue "front"}}selected{{end}}>Front motor</option>
       <option value="rear" {{if eq .MotorPositionValue "rear"}}selected{{end}}>Rear motor</option>
-    </select></label><button type="submit">Update model</button>
+    </select></label>
+    {{template "transmission" .Transmission}}
+    <button type="submit">Update model</button>
   </form>
   {{if .IsActive}}
   <form action="/admin/chassis/models/{{.ID}}/disable" method="post">{{$.CSRFField}}<button type="submit">Disable model</button></form>
@@ -46,5 +49,6 @@
 </tbody>
 </table>
 </main>
+<script src="/admin/chassis/transmission.js" defer></script>
 </body>
 </html>

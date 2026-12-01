@@ -86,6 +86,7 @@ type AxleRunningGearManufacturers struct {
 	Tire  *DifferentialManufacturer `json:"tire"`
 }
 type DataV1 struct {
+	Gearing     *Gearing     `json:"gearing,omitempty"`
 	RunningGear *RunningGear `json:"running_gear,omitempty"`
 
 	FrontSteeringKnuckle *SteeringKnuckle    `json:"front_steering_knuckle,omitempty"`
@@ -301,11 +302,12 @@ func (f *OptionalData) UnmarshalJSON(raw []byte) error {
 }
 
 type PatchInput struct {
-	Title          NullableString `json:"title"`
-	ChassisModelID NullableString `json:"chassis_model_id"`
-	Visibility     NullableString `json:"visibility"`
-	Notes          NullableString `json:"notes"`
-	Data           OptionalData   `json:"data"`
+	RefreshStockGearing bool           `json:"refresh_stock_gearing"`
+	Title               NullableString `json:"title"`
+	ChassisModelID      NullableString `json:"chassis_model_id"`
+	Visibility          NullableString `json:"visibility"`
+	Notes               NullableString `json:"notes"`
+	Data                OptionalData   `json:"data"`
 }
 
 func decodeStrict(reader io.Reader, target any) error {

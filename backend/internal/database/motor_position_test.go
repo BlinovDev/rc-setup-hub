@@ -32,7 +32,7 @@ func TestMotorPositionMigrationPreservesCatalogAndSetups(t *testing.T) {
 		}
 	}
 	snapshot(&beforeModel, &beforeSetup)
-	if _, err := provider.Up(ctx); err != nil {
+	if _, err := provider.UpTo(ctx, 13); err != nil {
 		t.Fatal(err)
 	}
 	var unspecified bool

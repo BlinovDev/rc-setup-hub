@@ -36,6 +36,12 @@ func (h *Handler) RegisterAPI(r chi.Router) {
 
 // RegisterAdmin is called inside the existing authenticated/admin/CSRF group.
 func (h *Handler) RegisterAdmin(r chi.Router) {
+	r.Get("/chassis/transmission.js", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(admintemplates.TransmissionScript)
+	})
+
 	r.Get("/chassis/brands", func(w http.ResponseWriter, r *http.Request) { h.page(w, r, false, 200, "") })
 	r.Get("/chassis/models", func(w http.ResponseWriter, r *http.Request) { h.page(w, r, true, 200, "") })
 	r.Post("/chassis/brands", h.createBrand)
@@ -49,6 +55,7 @@ func (h *Handler) RegisterAdmin(r chi.Router) {
 }
 
 type modelSelection struct {
+	Transmission
 	ID            string         `json:"id"`
 	Name          string         `json:"name"`
 	MotorPosition *MotorPosition `json:"motor_position"`
@@ -65,7 +72,7 @@ func errorStatus(err error) int {
 		return 404
 	case errors.Is(err, ErrDuplicate):
 		return 409
-	case errors.Is(err, ErrInvalidMotorPosition), errors.Is(err, ErrInvalidName), errors.Is(err, ErrCustomName), errors.Is(err, ErrInvalidID), errors.Is(err, ErrInactiveBrand):
+	case errors.Is(err, ErrInvalidTransmission), errors.Is(err, ErrInvalidMotorPosition), errors.Is(err, ErrInvalidName), errors.Is(err, ErrCustomName), errors.Is(err, ErrInvalidID), errors.Is(err, ErrInactiveBrand):
 		return 400
 	default:
 		return 500
@@ -99,12 +106,13 @@ func (h *Handler) activeModels(w http.ResponseWriter, r *http.Request) {
 	}
 	result := []modelSelection{}
 	for _, model := range models {
-		result = append(result, modelSelection{model.ID, model.Name, model.MotorPosition})
+		result = append(result, modelSelection{model.Transmission, model.ID, model.Name, model.MotorPosition})
 	}
 	httpjson.Write(w, 200, result)
 }
 
 type catalogPage struct {
+	InputTransmission                             Transmission
 	User                                          users.User
 	CSRFField                                     template.HTML
 	Brands                                        []Brand
@@ -128,6 +136,7 @@ func (h *Handler) page(w http.ResponseWriter, r *http.Request, models bool, stat
 	name := "brands.html"
 	if models {
 		name = "models.html"
+		data.InputTransmission, _ = formTransmission(r)
 		data.Models, err = h.service.ListModels(r.Context())
 		if err != nil {
 			http.Error(w, "Internal Server Error", 500)
@@ -212,7 +221,12 @@ func (h *Handler) createModel(w http.ResponseWriter, r *http.Request) {
 	if !parseForm(w, r) {
 		return
 	}
-	_, err := h.service.CreateModel(r.Context(), r.PostForm.Get("brand_id"), r.PostForm.Get("name"), formMotorPosition(r))
+	transmission, err := formTransmission(r)
+	if err != nil {
+		h.result(w, r, true, err)
+		return
+	}
+	_, err = h.service.CreateModel(r.Context(), r.PostForm.Get("brand_id"), r.PostForm.Get("name"), formMotorPosition(r), transmission)
 	h.result(w, r, true, err)
 }
 func (h *Handler) renameModel(w http.ResponseWriter, r *http.Request) {
@@ -223,7 +237,12 @@ func (h *Handler) renameModel(w http.ResponseWriter, r *http.Request) {
 		h.page(w, r, true, 400, "A model's brand cannot be changed")
 		return
 	}
-	_, err := h.service.UpdateModel(r.Context(), chi.URLParam(r, "id"), r.PostForm.Get("name"), formMotorPosition(r))
+	transmission, err := formTransmission(r)
+	if err != nil {
+		h.result(w, r, true, err)
+		return
+	}
+	_, err = h.service.UpdateModel(r.Context(), chi.URLParam(r, "id"), r.PostForm.Get("name"), formMotorPosition(r), transmission)
 	h.result(w, r, true, err)
 }
 func (h *Handler) disableModel(w http.ResponseWriter, r *http.Request) { h.modelActive(w, r, false) }

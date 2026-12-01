@@ -57,6 +57,8 @@ func TestTransportContract(t *testing.T) {
 		Rear:  &setups.Shock{Piston: &setups.ShockPiston{HoleDiameterMM: &diameter}, Seal: &setups.ShockSeal{Description: "Custom seal description"}},
 	}
 	wheelOffset := int32(-4)
+	pinion, spur, ratio := int32(24), int32(84), 2.6
+	setup.Data.Gearing = &setups.Gearing{Mode: "stock", PinionTeeth: &pinion, SpurTeeth: &spur, InternalRatio: &ratio}
 	setup.Data.RunningGear = &setups.RunningGear{
 		Front: &setups.AxleRunningGear{Hex: &setups.Hex{OffsetMM: &zero}, Wheel: &setups.Wheel{ManufacturerID: &id, Model: "Wheel", OffsetMM: &wheelOffset}},
 		Rear:  &setups.AxleRunningGear{Hex: &setups.Hex{OffsetMM: &spacing}, Tire: &setups.Tire{ManufacturerID: &id, Model: "Tire"}},
