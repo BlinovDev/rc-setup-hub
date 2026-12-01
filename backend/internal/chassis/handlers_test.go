@@ -253,6 +253,35 @@ func TestCatalogHTTP(t *testing.T) {
 	if w := post(router, "/admin/chassis/models/"+model.ID+"/update", url.Values{"name": {"Bad"}, "motor_position": {"front"}, "gorilla.csrf.Token": {token}}, ordinaryCookie, csrfCookie); w.Code != 403 {
 		t.Fatal("nonadmin model write", w.Code)
 	}
+	advanced := url.Values{
+		"name": {"RD2.0 Limited"}, "transmission_type": {"mst_three_stage"}, "internal_ratio": {"8.181818181818182"},
+		"gear_a": {"30"}, "gear_b": {"28"}, "tail_gear_a": {"38"}, "tail_gear_b": {"19"},
+		"big_bevel_gear": {"42"}, "small_bevel_gear": {"11"},
+	}
+	modelPath := "/admin/chassis/models/" + model.ID + "/update"
+	send(modelPath, advanced, 303)
+	loaded, err := service.GetModel(ctx, model.ID)
+	if err != nil || loaded.FactoryGears == nil || loaded.FactoryGears.BigBevelGear != 42 ||
+		loaded.InternalRatio == nil || *loaded.InternalRatio != 8.181818181818182 {
+		t.Fatal(loaded, err)
+	}
+	for _, mark := range []string{`name="internal_ratio"`, `value="mst_three_stage" selected`, `name="small_bevel_gear" value="11"`, `data-factory-gears hidden disabled`} {
+		if page := get(router, "/admin/chassis/models", adminCookie); page.Code != 200 || !strings.Contains(page.Body.String(), mark) {
+			t.Fatal("missing transmission form state", mark)
+		}
+	}
+	for _, invalidRatio := range []string{"-1", "0", "NaN", "Infinity", "wrong"} {
+		send(modelPath, url.Values{"name": {"RD2.0 Limited"}, "internal_ratio": {invalidRatio}}, 400)
+	}
+	send(modelPath, url.Values{"name": {"RD2.0 Limited"}, "transmission_type": {"unknown"}}, 400)
+	send(modelPath, url.Values{"name": {"RD2.0 Limited"}, "transmission_type": {"mst_three_stage"}, "gear_a": {"30"}}, 400)
+	send(modelPath, url.Values{"name": {"RD2.0 Limited"}, "transmission_type": {"standard"}, "gear_a": {"30"}}, 400)
+	send(modelPath, url.Values{"name": {"RD2.0 Limited"}, "transmission_type": {"standard"}}, 303)
+	loaded, err = service.GetModel(ctx, model.ID)
+	if err != nil || loaded.InternalRatio != nil || loaded.FactoryGears != nil || loaded.TransmissionType != Standard {
+		t.Fatal(loaded, err)
+	}
+
 	pool.Close()
 	w = get(router, "/api/v1/chassis/brands", ordinaryCookie)
 	if w.Code != 500 || strings.Contains(w.Body.String(), "closed pool") {

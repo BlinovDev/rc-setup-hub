@@ -23,10 +23,10 @@ func TestMotorPositionSearchHTTP(t *testing.T) {
 	f := newSearchFixture(t)
 	ctx := context.Background()
 	front, rear := chassis.MotorFront, chassis.MotorRear
-	if _, err := f.catalog.UpdateModel(ctx, f.rd.ID, f.rd.Name, &front); err != nil {
+	if _, err := f.catalog.UpdateModel(ctx, f.rd.ID, f.rd.Name, &front, chassis.Transmission{}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.catalog.UpdateModel(ctx, f.sd.ID, f.sd.Name, &rear); err != nil {
+	if _, err := f.catalog.UpdateModel(ctx, f.sd.ID, f.sd.Name, &rear, chassis.Transmission{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.pool.Exec(ctx, `INSERT INTO friendships(requester_id,addressee_id,status) VALUES($1,$2,'accepted')`, f.owner.ID, f.friend.ID); err != nil {
@@ -117,7 +117,7 @@ func TestMotorPositionSearchHTTP(t *testing.T) {
 	if err := f.pool.QueryRow(ctx, `SELECT to_jsonb(s)::text FROM setups s WHERE id=$1`, f.public[0].ID).Scan(&before); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.catalog.UpdateModel(ctx, f.rd.ID, f.rd.Name, &rear); err != nil {
+	if _, err := f.catalog.UpdateModel(ctx, f.rd.ID, f.rd.Name, &rear, chassis.Transmission{}); err != nil {
 		t.Fatal(err)
 	}
 	if len(search("/api/v1/setups/search?motor_position=front", nil).Items) != 0 || len(search("/api/v1/setups/search?motor_position=rear", nil).Items) != 2 {
@@ -127,7 +127,7 @@ func TestMotorPositionSearchHTTP(t *testing.T) {
 	if err := f.pool.QueryRow(ctx, `SELECT to_jsonb(s)::text FROM setups s WHERE id=$1`, f.public[0].ID).Scan(&after); err != nil || before != after {
 		t.Fatal("setup rewritten", err)
 	}
-	if _, err := f.catalog.UpdateModel(ctx, f.rd.ID, f.rd.Name, nil); err != nil {
+	if _, err := f.catalog.UpdateModel(ctx, f.rd.ID, f.rd.Name, nil, chassis.Transmission{}); err != nil {
 		t.Fatal(err)
 	}
 	if len(search("/api/v1/setups/search?motor_position=rear", nil).Items) != 1 {

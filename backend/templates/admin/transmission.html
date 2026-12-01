@@ -1,0 +1,24 @@
+{{define "transmission"}}
+<fieldset data-transmission>
+  <legend>Transmission</legend>
+  <label>Internal ratio
+    <input name="internal_ratio" type="number" step="any" {{with .InternalRatio}}value="{{.}}"{{end}}>
+  </label>
+  <small>Internal transmission reduction excluding the motor pinion and spur gears.</small>
+  <label>Transmission type
+    <select name="transmission_type">
+      <option value="standard">Standard</option>
+      <option value="mst_three_stage" {{if eq .TransmissionType "mst_three_stage"}}selected{{end}}>MST three-stage</option>
+    </select>
+  </label>
+  <fieldset data-factory-gears {{if ne .TransmissionType "mst_three_stage"}}hidden disabled{{end}}>
+    <legend>Factory gears (optional, enter all six if known)</legend>
+    <label>Gear B (driving)<input type="number" min="1" step="1" name="gear_b" {{with .FactoryGears}}value="{{.GearB}}"{{end}}></label>
+    <label>Gear A (driven)<input type="number" min="1" step="1" name="gear_a" {{with .FactoryGears}}value="{{.GearA}}"{{end}}></label>
+    <label>Tail gear B (driving)<input type="number" min="1" step="1" name="tail_gear_b" {{with .FactoryGears}}value="{{.TailGearB}}"{{end}}></label>
+    <label>Tail gear A (driven)<input type="number" min="1" step="1" name="tail_gear_a" {{with .FactoryGears}}value="{{.TailGearA}}"{{end}}></label>
+    <label>Small bevel gear (driving)<input type="number" min="1" step="1" name="small_bevel_gear" {{with .FactoryGears}}value="{{.SmallBevelGear}}"{{end}}></label>
+    <label>Big bevel gear (driven)<input type="number" min="1" step="1" name="big_bevel_gear" {{with .FactoryGears}}value="{{.BigBevelGear}}"{{end}}></label>
+  </fieldset>
+</fieldset>
+{{end}}

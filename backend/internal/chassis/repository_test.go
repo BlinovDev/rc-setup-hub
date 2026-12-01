@@ -39,14 +39,14 @@ func TestCatalogPersistence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	model, err := service.CreateModel(ctx, brand.ID, " RD2.0 ", nil)
+	model, err := service.CreateModel(ctx, brand.ID, " RD2.0 ", nil, Transmission{})
 	if err != nil || model.Name != "RD2.0" || !model.IsActive {
 		t.Fatal(model, err)
 	}
-	if _, err := repo.CreateModel(ctx, brand.ID, "rd2.0", nil); !errors.Is(err, ErrDuplicate) {
+	if _, err := repo.CreateModel(ctx, brand.ID, "rd2.0", nil, Transmission{}); !errors.Is(err, ErrDuplicate) {
 		t.Fatal("same-brand duplicate", err)
 	}
-	if _, err := repo.CreateModel(ctx, second.ID, "rd2.0", nil); err != nil {
+	if _, err := repo.CreateModel(ctx, second.ID, "rd2.0", nil, Transmission{}); err != nil {
 		t.Fatal("different-brand name", err)
 	}
 	brand, err = service.RenameBrand(ctx, brand.ID, " Yokomo Racing ")
@@ -56,15 +56,15 @@ func TestCatalogPersistence(t *testing.T) {
 	if _, err := service.RenameBrand(ctx, second.ID, "YOKOMO RACING"); !errors.Is(err, ErrDuplicate) {
 		t.Fatal("rename duplicate brand", err)
 	}
-	model, err = service.UpdateModel(ctx, model.ID, " RD2.0 Limited ", nil)
+	model, err = service.UpdateModel(ctx, model.ID, " RD2.0 Limited ", nil, Transmission{})
 	if err != nil || model.BrandID != brand.ID || model.Name != "RD2.0 Limited" {
 		t.Fatal(model, err)
 	}
-	duplicate, err := service.CreateModel(ctx, brand.ID, "Other model", nil)
+	duplicate, err := service.CreateModel(ctx, brand.ID, "Other model", nil, Transmission{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.UpdateModel(ctx, duplicate.ID, "rd2.0 limited", nil); !errors.Is(err, ErrDuplicate) {
+	if _, err := service.UpdateModel(ctx, duplicate.ID, "rd2.0 limited", nil, Transmission{}); !errors.Is(err, ErrDuplicate) {
 		t.Fatal("rename duplicate model", err)
 	}
 	if _, err := service.SetModelActive(ctx, model.ID, false); err != nil {
@@ -99,10 +99,10 @@ func TestCatalogPersistence(t *testing.T) {
 	if err != nil || !state.IsActive || state.BrandActive {
 		t.Fatal("cascade-disable or record lost", state, err)
 	}
-	if _, err := service.CreateModel(ctx, brand.ID, "Not allowed", nil); !errors.Is(err, ErrInactiveBrand) {
+	if _, err := service.CreateModel(ctx, brand.ID, "Not allowed", nil, Transmission{}); !errors.Is(err, ErrInactiveBrand) {
 		t.Fatal("inactive parent accepted", err)
 	}
-	if _, err := repo.CreateModel(ctx, brand.ID, "Not allowed", nil); !errors.Is(err, ErrInactiveBrand) {
+	if _, err := repo.CreateModel(ctx, brand.ID, "Not allowed", nil, Transmission{}); !errors.Is(err, ErrInactiveBrand) {
 		t.Fatal("repository active guard missing", err)
 	}
 	all, err := service.ListModels(ctx)
@@ -117,7 +117,7 @@ func TestCatalogPersistence(t *testing.T) {
 		t.Fatal("enable did not restore selection", active, err)
 	}
 	unknown := "00000000-0000-0000-0000-000000000000"
-	for _, err := range []error{func() error { _, e := service.GetModel(ctx, unknown); return e }(), func() error { _, e := service.CreateModel(ctx, unknown, "Model", nil); return e }(), func() error { _, e := service.RenameBrand(ctx, unknown, "Brand"); return e }(), func() error { _, e := service.SetModelActive(ctx, unknown, false); return e }()} {
+	for _, err := range []error{func() error { _, e := service.GetModel(ctx, unknown); return e }(), func() error { _, e := service.CreateModel(ctx, unknown, "Model", nil, Transmission{}); return e }(), func() error { _, e := service.RenameBrand(ctx, unknown, "Brand"); return e }(), func() error { _, e := service.SetModelActive(ctx, unknown, false); return e }()} {
 		if !errors.Is(err, ErrNotFound) {
 			t.Fatal("unknown catalog result", err)
 		}
@@ -148,7 +148,7 @@ func TestMotorPositionCatalog(t *testing.T) {
 			v := value
 			position = &v
 		}
-		m, err := s.CreateModel(ctx, b.ID, "Model "+string(value), position)
+		m, err := s.CreateModel(ctx, b.ID, "Model "+string(value), position, Transmission{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -161,7 +161,7 @@ func TestMotorPositionCatalog(t *testing.T) {
 				v := next
 				p = &v
 			}
-			updated, err := s.UpdateModel(ctx, m.ID, m.Name, p)
+			updated, err := s.UpdateModel(ctx, m.ID, m.Name, p, Transmission{})
 			if err != nil || updated.MotorPositionValue() != next {
 				t.Fatal(updated, err)
 			}
@@ -176,10 +176,10 @@ func TestMotorPositionCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, value := range []MotorPosition{"mid", "FRONT", " front", ""} {
-		if _, err := s.CreateModel(ctx, b.ID, "Invalid", &value); !errors.Is(err, ErrInvalidMotorPosition) {
+		if _, err := s.CreateModel(ctx, b.ID, "Invalid", &value, Transmission{}); !errors.Is(err, ErrInvalidMotorPosition) {
 			t.Fatal(value, err)
 		}
-		if _, err := s.UpdateModel(ctx, modelID, "Invalid update", &value); !errors.Is(err, ErrInvalidMotorPosition) {
+		if _, err := s.UpdateModel(ctx, modelID, "Invalid update", &value, Transmission{}); !errors.Is(err, ErrInvalidMotorPosition) {
 			t.Fatal("update accepted", value, err)
 		}
 		if _, err := pool.Exec(ctx, `UPDATE chassis_models SET motor_position=$1`, value); err == nil {

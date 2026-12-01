@@ -38,6 +38,9 @@ func technical(value *string) error {
 }
 func finite(value float64) bool { return !math.IsNaN(value) && !math.IsInf(value, 0) }
 func normalizeData(data *DataV1) error {
+	if err := normalizeGearing(data); err != nil {
+		return err
+	}
 	if measurement := data.WeightDistribution; measurement != nil {
 		weights := []*float64{
 			measurement.FrontLeftG,

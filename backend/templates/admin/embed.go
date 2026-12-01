@@ -7,3 +7,8 @@ import "embed"
 //
 //go:embed *.html
 var Files embed.FS
+
+// TransmissionScript controls the optional factory gear fieldset.
+//
+//go:embed transmission.js
+var TransmissionScript []byte

@@ -28,21 +28,21 @@ func validID(id string) error {
 	}
 	return nil
 }
-func (s *Service) validateChassis(ctx context.Context, id *string) error {
+func (s *Service) activeChassis(ctx context.Context, id *string) (*chassis.ModelState, error) {
 	if id == nil {
-		return nil
+		return nil, nil
 	}
 	model, err := s.catalog.GetModel(ctx, *id)
 	if errors.Is(err, chassis.ErrNotFound) || errors.Is(err, chassis.ErrInvalidID) {
-		return ErrInvalidChassis
+		return nil, ErrInvalidChassis
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if !model.IsActive || !model.BrandActive {
-		return ErrInvalidChassis
+		return nil, ErrInvalidChassis
 	}
-	return nil
+	return &model, nil
 }
 func (s *Service) validateManufacturer(ctx context.Context, id *string, component string) error {
 	if id == nil {
@@ -69,7 +69,11 @@ func (s *Service) Create(ctx context.Context, ownerID string, input CreateInput)
 	if err := normalize(&setup); err != nil {
 		return Setup{}, err
 	}
-	if err := s.validateChassis(ctx, setup.ChassisModelID); err != nil {
+	model, err := s.activeChassis(ctx, setup.ChassisModelID)
+	if err != nil {
+		return Setup{}, err
+	}
+	if err := s.resolveGearing(ctx, &setup, nil, model, true, false); err != nil {
 		return Setup{}, err
 	}
 	for _, ref := range manufacturerReferences(setup.Data) {
@@ -140,6 +144,7 @@ func (s *Service) Patch(ctx context.Context, ownerID, id string, input PatchInpu
 		return Setup{}, err
 	}
 	expected := setup.UpdatedAt
+	previousGearing := setup.Data.Gearing
 	previousManufacturers := manufacturerReferences(setup.Data)
 	if input.Title.Present {
 		if err := requiredPatch("title", input.Title.Value); err != nil {
@@ -162,17 +167,22 @@ func (s *Service) Patch(ctx context.Context, ownerID, id string, input PatchInpu
 		}
 		setup.Data = *input.Data.Value
 	}
-	if input.ChassisModelID.Present {
-		if !sameCatalogID(setup.ChassisModelID, input.ChassisModelID.Value) {
-			if err := s.validateChassis(ctx, input.ChassisModelID.Value); err != nil {
-				return Setup{}, err
-			}
+	var model *chassis.ModelState
+	changed := input.ChassisModelID.Present && !sameCatalogID(setup.ChassisModelID, input.ChassisModelID.Value)
+	if changed {
+		model, err = s.activeChassis(ctx, input.ChassisModelID.Value)
+		if err != nil {
+			return Setup{}, err
 		}
 		setup.ChassisModelID = input.ChassisModelID.Value
 	}
 	if err := normalize(&setup); err != nil {
 		return Setup{}, err
 	}
+	if err := s.resolveGearing(ctx, &setup, previousGearing, model, changed, input.RefreshStockGearing); err != nil {
+		return Setup{}, err
+	}
+
 	// Compare the same component slot, never a brand used elsewhere in the document.
 	for i, ref := range manufacturerReferences(setup.Data) {
 		if !sameCatalogID(previousManufacturers[i].id, ref.id) {

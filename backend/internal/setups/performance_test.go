@@ -41,6 +41,9 @@ func testReadEndpointLatency(t *testing.T, populated bool) {
 	if _, err := f.pool.Exec(ctx, `INSERT INTO friendships(requester_id,addressee_id,status) VALUES($1,$2,'accepted')`, f.owner.ID, f.other.ID); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := f.pool.Exec(ctx, `UPDATE setups SET data=jsonb_set(data,'{gearing}','{"mode":"stock","pinion_teeth":24,"spur_teeth":84,"internal_ratio":2.6}') WHERE id=$1`, f.public[0].ID); err != nil {
+		t.Fatal(err)
+	}
 	if populated {
 		// Mix authorized and hidden rows and populate every manufacturer join. These
 		// disposable fixtures model a growing catalog without timing setup work.
@@ -50,7 +53,8 @@ func testReadEndpointLatency(t *testing.T, populated bool) {
 		if _, err := f.pool.Exec(ctx, `INSERT INTO setups(owner_id,title,visibility,moderation_status,data,chassis_model_id)
  SELECT CASE WHEN n<=50 THEN $1::uuid ELSE $2::uuid END,'Perf setup '||n,
  (ARRAY['public','friends','private'])[1+n%3], 'approved',
- jsonb_build_object('rear_differential',jsonb_build_object('manufacturer_id',$3::text),
+ jsonb_build_object('gearing',jsonb_build_object('mode','custom','pinion_teeth',24,'spur_teeth',84,'internal_ratio',2.85),
+ 'rear_differential',jsonb_build_object('manufacturer_id',$3::text),
  'suspension',jsonb_build_object(
    'front',jsonb_build_object('lower_arm_mount',jsonb_build_object('manufacturer_id',$3::text)),
    'rear',jsonb_build_object('lower_arm_mount',jsonb_build_object('manufacturer_id',$3::text))),

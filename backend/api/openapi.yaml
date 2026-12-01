@@ -1559,6 +1559,19 @@ components:
           type: [string, "null"]
           enum: [front, rear, null]
           description: Optional model characteristic; null means unspecified. Only administrators may change it. Existing models are not automatically classified.
+        internal_ratio:
+          type: [number, "null"]
+          exclusiveMinimum: 0
+          description: Factory internal reduction excluding motor pinion and spur. Omitted or null if unknown.
+        transmission_type:
+          type: string
+          enum: [standard, mst_three_stage]
+          description: Advanced layout capability, configured explicitly by a catalog administrator. Omission means standard.
+        factory_gears:
+          anyOf:
+            - $ref: '#/components/schemas/MSTGearPairs'
+            - type: "null"
+          description: Optional complete factory tooth counts for mst_three_stage only.
       required:
         - id
         - name
@@ -1667,10 +1680,88 @@ components:
       required: [front, rear]
       description: Read-only joined historical brands including inactive entries.
         An absent/unresolvable component or entirely unresolved axle is null.
+    MSTGearPairs:
+      type: object
+      additionalProperties: false
+      description: MST three-stage reduction. The driven gears are Gear A, Tail Gear A and Big Bevel Gear, paired with Gear B, Tail Gear B and Small Bevel Gear respectively.
+      required: [gear_a, gear_b, tail_gear_a, tail_gear_b, big_bevel_gear, small_bevel_gear]
+      properties:
+        gear_a:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        gear_b:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        tail_gear_a:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        tail_gear_b:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        big_bevel_gear:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        small_bevel_gear:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+    Gearing:
+      type: object
+      additionalProperties: false
+      required: [mode]
+      description: Optional gearing snapshot. Unspecified teeth or ratio leave FDR unavailable.
+        Stock resolves the ratio on the server and preserves an existing same-model snapshot
+        unless explicitly refreshed. Custom accepts an optional user ratio. Advanced requires
+        a supported layout and all six internal tooth counts. The server calculates the
+        effective Advanced ratio. Internal gears and layout are invalid in Stock and Custom.
+        FDR is derived from saved values and is not stored.
+      properties:
+        pinion_teeth:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 2147483647
+        spur_teeth:
+          type: [integer, "null"]
+          minimum: 1
+          maximum: 2147483647
+        mode:
+          type: string
+          enum: [stock, custom, advanced]
+        internal_ratio:
+          type: [number, "null"]
+          exclusiveMinimum: 0
+          description: Effective internal reduction. The server supplies this value in Stock and Advanced.
+        transmission_type:
+          type: string
+          enum: [mst_three_stage]
+          description: Required exclusively in Advanced. Saved as a stable layout identity.
+        internal_gears:
+          $ref: '#/components/schemas/MSTGearPairs'
+      allOf:
+        - if:
+            properties:
+              mode:
+                const: advanced
+          then:
+            required: [transmission_type, internal_gears]
+          else:
+            properties:
+              transmission_type: false
+              internal_gears: false
     SetupDataV1:
       type: object
       additionalProperties: false
       properties:
+        gearing:
+          anyOf:
+            - $ref: '#/components/schemas/Gearing'
+            - type: "null"
+          description: Optional gearing. Omit from the replacement data document or supply null to remove.
         running_gear:
           anyOf:
             - $ref: '#/components/schemas/RunningGear'
@@ -2370,6 +2461,9 @@ components:
       type: object
       additionalProperties: false
       properties:
+        refresh_stock_gearing:
+          type: boolean
+          description: When true, re-resolve the current catalog ratio for resulting Stock gearing. Not persisted.
         title:
           type: string
           minLength: 1

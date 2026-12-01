@@ -35,6 +35,7 @@ func validateMotorPosition(value *MotorPosition) error {
 }
 
 type Model struct {
+	Transmission
 	MotorPosition        *MotorPosition
 	ID, BrandID, Name    string
 	IsActive             bool
