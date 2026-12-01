@@ -35,6 +35,9 @@ func TestReadEndpointLatency(t *testing.T) {
 func testReadEndpointLatency(t *testing.T, populated bool) {
 	f := newSearchFixture(t)
 	ctx := context.Background()
+	if _, err := f.pool.Exec(ctx, `UPDATE chassis_models SET motor_position=CASE WHEN id=$1 THEN 'front' ELSE 'rear' END`, f.rd.ID); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := f.pool.Exec(ctx, `INSERT INTO friendships(requester_id,addressee_id,status) VALUES($1,$2,'accepted')`, f.owner.ID, f.other.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -81,6 +84,10 @@ func testReadEndpointLatency(t *testing.T, populated bool) {
 		name, path string
 		guest      bool
 	}{
+		{"motor_front_guest", "/api/v1/setups/search?motor_position=front", true},
+		{"motor_rear", "/api/v1/setups/search?motor_position=rear", false},
+		{"motor_mine", "/api/v1/setups/visible?scope=mine&motor_position=front", false},
+		{"motor_friends", "/api/v1/setups/visible?scope=friends&motor_position=front", false},
 		{"home", "/api/v1/setups/search", false},
 		{"home_guest", "/api/v1/setups/search", true},
 		{"my_setups", "/api/v1/me/setups", false},

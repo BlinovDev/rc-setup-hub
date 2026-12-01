@@ -13,6 +13,11 @@
     {{range .Brands}}{{if .IsActive}}<option value="{{.ID}}" {{if eq .ID $.BrandID}}selected{{end}}>{{.Name}}</option>{{end}}{{end}}
   </select></label>
   <label>Model name <input name="name" value="{{.InputName}}" maxlength="100" required></label>
+  <label>Motor position <select name="motor_position">
+    <option value="" {{if eq .InputMotorPosition ""}}selected{{end}}>Not specified</option>
+    <option value="front" {{if eq .InputMotorPosition "front"}}selected{{end}}>Front motor</option>
+    <option value="rear" {{if eq .InputMotorPosition "rear"}}selected{{end}}>Rear motor</option>
+  </select></label>
   <button type="submit">Create model</button>
 </form>
 <p>A model's brand is fixed after creation. Models under inactive brands are hidden from client selection.</p>
@@ -24,7 +29,11 @@
 <td>{{.BrandName}}{{if not .BrandActive}} (inactive brand){{end}}</td><td>{{.Name}}</td><td>{{if .IsActive}}Active{{else}}Inactive{{end}}</td>
 <td>
   <form action="/admin/chassis/models/{{.ID}}/update" method="post">
-    {{$.CSRFField}}<label>New name <input name="name" value="{{.Name}}" maxlength="100" required></label><button type="submit">Rename model</button>
+    {{$.CSRFField}}<label>New name <input name="name" value="{{.Name}}" maxlength="100" required></label><label>Motor position <select name="motor_position">
+      <option value="" {{if not .MotorPosition}}selected{{end}}>Not specified</option>
+      <option value="front" {{if eq .MotorPositionValue "front"}}selected{{end}}>Front motor</option>
+      <option value="rear" {{if eq .MotorPositionValue "rear"}}selected{{end}}>Rear motor</option>
+    </select></label><button type="submit">Update model</button>
   </form>
   {{if .IsActive}}
   <form action="/admin/chassis/models/{{.ID}}/disable" method="post">{{$.CSRFField}}<button type="submit">Disable model</button></form>

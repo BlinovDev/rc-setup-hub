@@ -31,7 +31,7 @@ func TestSetupPersistence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	model, err := catalog.CreateModel(ctx, brand.ID, "RD2.0")
+	model, err := catalog.CreateModel(ctx, brand.ID, "RD2.0", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestHistoricalChassis(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			model, err := catalog.CreateModel(ctx, brand.ID, "Model")
+			model, err := catalog.CreateModel(ctx, brand.ID, "Model", nil)
 			if err != nil {
 				t.Fatal(err)
 			}

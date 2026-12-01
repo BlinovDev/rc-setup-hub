@@ -211,6 +211,48 @@ func TestCatalogHTTP(t *testing.T) {
 	if w.Code != 200 || w.Header().Get("Access-Control-Allow-Origin") != "http://localhost:5173" {
 		t.Fatal("catalog CORS", w.Header())
 	}
+
+	// Same admin/CSRF boundary owns model characteristics; never exposed as user writes.
+	page := get(router, "/admin/chassis/models", adminCookie)
+	for _, text := range []string{"Motor position", "Not specified", "Front motor", "Rear motor"} {
+		if !strings.Contains(page.Body.String(), text) {
+			t.Fatal("missing option", text)
+		}
+	}
+	for _, position := range []string{"front", "rear", ""} {
+		send("/admin/chassis/models/"+model.ID+"/update", url.Values{"name": {"RD2.0 Limited"}, "motor_position": {position}}, 303)
+		state, err := service.GetModel(ctx, model.ID)
+		if err != nil || string(state.MotorPositionValue()) != position {
+			t.Fatal(state, err)
+		}
+		page = get(router, "/admin/chassis/models", adminCookie)
+		editForm := regexp.MustCompile(`(?s)<form action="/admin/chassis/models/` + model.ID + `/update".*?</form>`).FindString(page.Body.String())
+		if !strings.Contains(editForm, `value="`+position+`" selected`) {
+			t.Fatal("selection not retained", editForm)
+		}
+		response := get(router, path, ordinaryCookie)
+		var models []modelSelection
+		if response.Code != 200 || json.Unmarshal(response.Body.Bytes(), &models) != nil || len(models) != 1 {
+			t.Fatal(response.Body)
+		}
+		if position == "" {
+			if models[0].MotorPosition != nil {
+				t.Fatal(models)
+			}
+		} else if models[0].MotorPosition == nil || string(*models[0].MotorPosition) != position {
+			t.Fatal(models)
+		}
+	}
+	send("/admin/chassis/models/"+model.ID+"/update", url.Values{"name": {"RD2.0 Limited"}, "motor_position": {"mid"}}, 400)
+	send("/admin/chassis/models", url.Values{"brand_id": {brand.ID}, "name": {"Front"}, "motor_position": {"front"}}, 303)
+	send("/admin/chassis/models", url.Values{"brand_id": {brand.ID}, "name": {"Rear"}, "motor_position": {"rear"}}, 303)
+	send("/admin/chassis/models", url.Values{"brand_id": {brand.ID}, "name": {"Bad"}, "motor_position": {"FRONT"}}, 400)
+	if w := post(router, "/admin/chassis/models/"+model.ID+"/update", url.Values{"name": {"Bad"}, "motor_position": {"front"}}, adminCookie, csrfCookie); w.Code != 403 {
+		t.Fatal("model missing CSRF", w.Code)
+	}
+	if w := post(router, "/admin/chassis/models/"+model.ID+"/update", url.Values{"name": {"Bad"}, "motor_position": {"front"}, "gorilla.csrf.Token": {token}}, ordinaryCookie, csrfCookie); w.Code != 403 {
+		t.Fatal("nonadmin model write", w.Code)
+	}
 	pool.Close()
 	w = get(router, "/api/v1/chassis/brands", ordinaryCookie)
 	if w.Code != 500 || strings.Contains(w.Body.String(), "closed pool") {

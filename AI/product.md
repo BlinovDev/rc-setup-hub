@@ -19,6 +19,11 @@ Change this file only for an enduring product-rule change, per [workflow](workfl
   Names are trimmed, case-insensitively unique (models within brand); Custom is a
   client option, never a catalog row. NULL chassis means custom/unlisted/unspecified.
   Existing setups retain historical display for inactive catalog entries.
+- Chassis models have optional admin-owned motor position: front, rear or unspecified.
+  Existing/custom models are never inferred or backfilled. Explore can narrow by the
+  current catalog position; explicit filters exclude unspecified/custom chassis and
+  preserve authorization/moderation. Model edits apply to all linked setups immediately;
+  user motor relocations have no per-setup override.
 - Owners CRUD setups: title, optional chassis, visibility, structured schema-v1
   suspension/shocks/electronics/rear differential, optional notes and timestamps.
   Only owners write.

@@ -48,6 +48,12 @@ func (h *Handler) RegisterAdmin(r chi.Router) {
 	r.Post("/chassis/models/{id}/enable", h.enableModel)
 }
 
+type modelSelection struct {
+	ID            string         `json:"id"`
+	Name          string         `json:"name"`
+	MotorPosition *MotorPosition `json:"motor_position"`
+}
+
 type selection struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
@@ -59,7 +65,7 @@ func errorStatus(err error) int {
 		return 404
 	case errors.Is(err, ErrDuplicate):
 		return 409
-	case errors.Is(err, ErrInvalidName), errors.Is(err, ErrCustomName), errors.Is(err, ErrInvalidID), errors.Is(err, ErrInactiveBrand):
+	case errors.Is(err, ErrInvalidMotorPosition), errors.Is(err, ErrInvalidName), errors.Is(err, ErrCustomName), errors.Is(err, ErrInvalidID), errors.Is(err, ErrInactiveBrand):
 		return 400
 	default:
 		return 500
@@ -91,19 +97,19 @@ func (h *Handler) activeModels(w http.ResponseWriter, r *http.Request) {
 		apiError(w, err)
 		return
 	}
-	result := []selection{}
+	result := []modelSelection{}
 	for _, model := range models {
-		result = append(result, selection{model.ID, model.Name})
+		result = append(result, modelSelection{model.ID, model.Name, model.MotorPosition})
 	}
 	httpjson.Write(w, 200, result)
 }
 
 type catalogPage struct {
-	User                      users.User
-	CSRFField                 template.HTML
-	Brands                    []Brand
-	Models                    []ModelState
-	Error, InputName, BrandID string
+	User                                          users.User
+	CSRFField                                     template.HTML
+	Brands                                        []Brand
+	Models                                        []ModelState
+	Error, InputName, BrandID, InputMotorPosition string
 }
 
 func (h *Handler) page(w http.ResponseWriter, r *http.Request, models bool, status int, message string) {
@@ -112,7 +118,7 @@ func (h *Handler) page(w http.ResponseWriter, r *http.Request, models bool, stat
 		http.Error(w, "Unauthorized", 401)
 		return
 	}
-	data := catalogPage{User: user, CSRFField: csrf.TemplateField(r), Error: message, InputName: r.PostForm.Get("name"), BrandID: r.PostForm.Get("brand_id")}
+	data := catalogPage{User: user, CSRFField: csrf.TemplateField(r), Error: message, InputName: r.PostForm.Get("name"), BrandID: r.PostForm.Get("brand_id"), InputMotorPosition: r.PostForm.Get("motor_position")}
 	var err error
 	data.Brands, err = h.service.ListBrands(r.Context())
 	if err != nil {
@@ -193,11 +199,20 @@ func (h *Handler) brandActive(w http.ResponseWriter, r *http.Request, active boo
 	_, err := h.service.SetBrandActive(r.Context(), chi.URLParam(r, "id"), active)
 	h.result(w, r, false, err)
 }
+func formMotorPosition(r *http.Request) *MotorPosition {
+	value := r.PostForm.Get("motor_position")
+	if value == "" {
+		return nil
+	}
+	position := MotorPosition(value)
+	return &position
+}
+
 func (h *Handler) createModel(w http.ResponseWriter, r *http.Request) {
 	if !parseForm(w, r) {
 		return
 	}
-	_, err := h.service.CreateModel(r.Context(), r.PostForm.Get("brand_id"), r.PostForm.Get("name"))
+	_, err := h.service.CreateModel(r.Context(), r.PostForm.Get("brand_id"), r.PostForm.Get("name"), formMotorPosition(r))
 	h.result(w, r, true, err)
 }
 func (h *Handler) renameModel(w http.ResponseWriter, r *http.Request) {
@@ -208,7 +223,7 @@ func (h *Handler) renameModel(w http.ResponseWriter, r *http.Request) {
 		h.page(w, r, true, 400, "A model's brand cannot be changed")
 		return
 	}
-	_, err := h.service.RenameModel(r.Context(), chi.URLParam(r, "id"), r.PostForm.Get("name"))
+	_, err := h.service.UpdateModel(r.Context(), chi.URLParam(r, "id"), r.PostForm.Get("name"), formMotorPosition(r))
 	h.result(w, r, true, err)
 }
 func (h *Handler) disableModel(w http.ResponseWriter, r *http.Request) { h.modelActive(w, r, false) }

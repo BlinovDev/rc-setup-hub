@@ -2,6 +2,7 @@ package setups
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/BlinovDev/rc-setup-hub/backend/internal/users"
 )
@@ -30,6 +31,11 @@ func (r *Repository) search(ctx context.Context, params searchParameters, viewer
     AND GREATEST(sf.requester_id,sf.addressee_id)=GREATEST(NULLIF($8::text,'')::uuid,s.owner_id))`
 		}
 	}
+	motorPredicate := ""
+	if params.motorPosition != nil {
+		args = append(args, *params.motorPosition)
+		motorPredicate = " AND m.motor_position=$" + strconv.Itoa(len(args)) + "::text"
+	}
 	var cursorTime, cursorID any
 	if params.cursor != nil {
 		cursorTime = params.cursor.CreatedAt
@@ -41,7 +47,7 @@ func (r *Repository) search(ctx context.Context, params searchParameters, viewer
  FROM setups s JOIN users u ON u.id=s.owner_id
  LEFT JOIN chassis_models m ON m.id=s.chassis_model_id
  LEFT JOIN chassis_brands b ON b.id=m.brand_id LEFT JOIN setup_photos cp ON cp.setup_id=s.id AND cp.is_cover
- WHERE `+predicate+` AND ($7::uuid IS NULL OR s.owner_id=$7)
+ WHERE `+predicate+motorPredicate+` AND ($7::uuid IS NULL OR s.owner_id=$7)
  AND ($1::text='' OR strpos(lower(s.title),lower($1))>0 OR strpos(lower(u.nickname),lower($1))>0)
  AND ($2::uuid IS NULL OR b.id=$2)
  AND ($3::uuid IS NULL OR s.chassis_model_id=$3)
