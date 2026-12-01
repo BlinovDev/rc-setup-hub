@@ -31,7 +31,7 @@ func scanBrand(row pgx.Row) (Brand, error) {
 }
 func scanModel(row pgx.Row) (Model, error) {
 	var m Model
-	err := row.Scan(&m.ID, &m.BrandID, &m.Name, &m.IsActive, &m.CreatedAt, &m.UpdatedAt)
+	err := row.Scan(&m.ID, &m.BrandID, &m.Name, &m.IsActive, &m.CreatedAt, &m.UpdatedAt, &m.MotorPosition)
 	m.CreatedAt = m.CreatedAt.UTC()
 	m.UpdatedAt = m.UpdatedAt.UTC()
 	return m, catalogError(err)
@@ -69,7 +69,7 @@ func (r *Repository) SetBrandActive(ctx context.Context, id string, active bool)
         RETURNING id::text,name,is_active,created_at,updated_at`, id, active))
 }
 func (r *Repository) ListModels(ctx context.Context) ([]ModelState, error) {
-	rows, err := r.pool.Query(ctx, `SELECT m.id::text,m.brand_id::text,m.name,m.is_active,m.created_at,m.updated_at,b.name,b.is_active
+	rows, err := r.pool.Query(ctx, `SELECT m.id::text,m.brand_id::text,m.name,m.is_active,m.created_at,m.updated_at,m.motor_position,b.name,b.is_active
         FROM chassis_models m JOIN chassis_brands b ON b.id=m.brand_id ORDER BY lower(b.name),lower(m.name),m.id`)
 	if err != nil {
 		return nil, err
@@ -87,17 +87,17 @@ func (r *Repository) ListModels(ctx context.Context) ([]ModelState, error) {
 }
 func scanModelState(row pgx.Row) (ModelState, error) {
 	var m ModelState
-	err := row.Scan(&m.ID, &m.BrandID, &m.Name, &m.IsActive, &m.CreatedAt, &m.UpdatedAt, &m.BrandName, &m.BrandActive)
+	err := row.Scan(&m.ID, &m.BrandID, &m.Name, &m.IsActive, &m.CreatedAt, &m.UpdatedAt, &m.MotorPosition, &m.BrandName, &m.BrandActive)
 	m.CreatedAt = m.CreatedAt.UTC()
 	m.UpdatedAt = m.UpdatedAt.UTC()
 	return m, catalogError(err)
 }
 func (r *Repository) GetModel(ctx context.Context, id string) (ModelState, error) {
-	return scanModelState(r.pool.QueryRow(ctx, `SELECT m.id::text,m.brand_id::text,m.name,m.is_active,m.created_at,m.updated_at,b.name,b.is_active
+	return scanModelState(r.pool.QueryRow(ctx, `SELECT m.id::text,m.brand_id::text,m.name,m.is_active,m.created_at,m.updated_at,m.motor_position,b.name,b.is_active
         FROM chassis_models m JOIN chassis_brands b ON b.id=m.brand_id WHERE m.id=$1`, id))
 }
 func (r *Repository) ActiveModels(ctx context.Context, brandID string) ([]Model, error) {
-	rows, err := r.pool.Query(ctx, `SELECT m.id::text,m.brand_id::text,m.name,m.is_active,m.created_at,m.updated_at
+	rows, err := r.pool.Query(ctx, `SELECT m.id::text,m.brand_id::text,m.name,m.is_active,m.created_at,m.updated_at,m.motor_position
         FROM chassis_models m JOIN chassis_brands b ON b.id=m.brand_id
         WHERE m.brand_id=$1 AND m.is_active AND b.is_active ORDER BY lower(m.name),m.id`, brandID)
 	if err != nil {
@@ -114,13 +114,13 @@ func (r *Repository) ActiveModels(ctx context.Context, brandID string) ([]Model,
 	}
 	return result, rows.Err()
 }
-func (r *Repository) CreateModel(ctx context.Context, brandID, name string) (Model, error) {
+func (r *Repository) CreateModel(ctx context.Context, brandID, name string, motorPosition *MotorPosition) (Model, error) {
 	// Lock the parent against disable while checking activation and inserting the model.
 	// The CTE and INSERT run atomically in one statement; no schema trigger is needed.
 	m, err := scanModel(r.pool.QueryRow(ctx, `WITH parent AS (
         SELECT id FROM chassis_brands WHERE id=$1 AND is_active FOR SHARE
-    ) INSERT INTO chassis_models(brand_id,name) SELECT id,$2 FROM parent
-        RETURNING id::text,brand_id::text,name,is_active,created_at,updated_at`, brandID, name))
+    ) INSERT INTO chassis_models(brand_id,name,motor_position) SELECT id,$2,$3 FROM parent
+        RETURNING id::text,brand_id::text,name,is_active,created_at,updated_at,motor_position`, brandID, name, motorPosition))
 	if errors.Is(err, ErrNotFound) {
 		if _, lookupErr := r.GetBrand(ctx, brandID); lookupErr != nil {
 			return Model{}, lookupErr
@@ -129,11 +129,11 @@ func (r *Repository) CreateModel(ctx context.Context, brandID, name string) (Mod
 	}
 	return m, err
 }
-func (r *Repository) RenameModel(ctx context.Context, id, name string) (Model, error) {
-	return scanModel(r.pool.QueryRow(ctx, `UPDATE chassis_models SET name=$2,updated_at=now() WHERE id=$1
-        RETURNING id::text,brand_id::text,name,is_active,created_at,updated_at`, id, name))
+func (r *Repository) UpdateModel(ctx context.Context, id, name string, motorPosition *MotorPosition) (Model, error) {
+	return scanModel(r.pool.QueryRow(ctx, `UPDATE chassis_models SET name=$2,motor_position=$3,updated_at=now() WHERE id=$1
+        RETURNING id::text,brand_id::text,name,is_active,created_at,updated_at,motor_position`, id, name, motorPosition))
 }
 func (r *Repository) SetModelActive(ctx context.Context, id string, active bool) (Model, error) {
 	return scanModel(r.pool.QueryRow(ctx, `UPDATE chassis_models SET is_active=$2,updated_at=now() WHERE id=$1
-        RETURNING id::text,brand_id::text,name,is_active,created_at,updated_at`, id, active))
+        RETURNING id::text,brand_id::text,name,is_active,created_at,updated_at,motor_position`, id, active))
 }

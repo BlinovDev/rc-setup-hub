@@ -66,7 +66,7 @@ func (s *Service) SetBrandActive(ctx context.Context, id string, active bool) (B
 	}
 	return s.repo.SetBrandActive(ctx, id, active)
 }
-func (s *Service) CreateModel(ctx context.Context, brandID, name string) (Model, error) {
+func (s *Service) CreateModel(ctx context.Context, brandID, name string, motorPosition *MotorPosition) (Model, error) {
 	if err := validateID(brandID); err != nil {
 		return Model{}, err
 	}
@@ -81,9 +81,12 @@ func (s *Service) CreateModel(ctx context.Context, brandID, name string) (Model,
 	if !brand.IsActive {
 		return Model{}, ErrInactiveBrand
 	}
-	return s.repo.CreateModel(ctx, brandID, name)
+	if err := validateMotorPosition(motorPosition); err != nil {
+		return Model{}, err
+	}
+	return s.repo.CreateModel(ctx, brandID, name, motorPosition)
 }
-func (s *Service) RenameModel(ctx context.Context, id, name string) (Model, error) {
+func (s *Service) UpdateModel(ctx context.Context, id, name string, motorPosition *MotorPosition) (Model, error) {
 	if err := validateID(id); err != nil {
 		return Model{}, err
 	}
@@ -91,7 +94,10 @@ func (s *Service) RenameModel(ctx context.Context, id, name string) (Model, erro
 	if err != nil {
 		return Model{}, err
 	}
-	return s.repo.RenameModel(ctx, id, name)
+	if err := validateMotorPosition(motorPosition); err != nil {
+		return Model{}, err
+	}
+	return s.repo.UpdateModel(ctx, id, name, motorPosition)
 }
 func (s *Service) SetModelActive(ctx context.Context, id string, active bool) (Model, error) {
 	if err := validateID(id); err != nil {

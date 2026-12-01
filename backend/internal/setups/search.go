@@ -18,6 +18,7 @@ var ErrSearchAuthentication = errors.New("authentication required for this setup
 type SearchInput struct {
 	Q                               string
 	Scope                           *string
+	MotorPosition                   *string
 	BrandID, ModelID, Limit, Cursor *string
 }
 
@@ -50,6 +51,7 @@ type searchCursor struct {
 }
 type searchParameters struct {
 	query            string
+	motorPosition    *string
 	scope            string
 	ownerID          *string
 	brandID, modelID *string
@@ -84,6 +86,12 @@ func decodeSearchCursor(value string) (*searchCursor, error) {
 }
 func normalizeSearch(input SearchInput) (searchParameters, error) {
 	params := searchParameters{query: strings.TrimSpace(input.Q), limit: 20, scope: "all"}
+	if input.MotorPosition != nil {
+		if *input.MotorPosition != "front" && *input.MotorPosition != "rear" {
+			return params, invalid("motor_position must be front or rear")
+		}
+		params.motorPosition = input.MotorPosition
+	}
 	if input.Scope != nil {
 		params.scope = *input.Scope
 		if params.scope != "all" && params.scope != "mine" && params.scope != "friends" {

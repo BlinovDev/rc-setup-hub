@@ -77,7 +77,7 @@ func TestAnonymousPublicHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	model, err := catalog.CreateModel(ctx, brand.ID, "Historical model")
+	model, err := catalog.CreateModel(ctx, brand.ID, "Historical model", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
